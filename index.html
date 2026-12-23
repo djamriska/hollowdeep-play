@@ -151,6 +151,9 @@ ul.list li.inv{grid-template-columns:30px minmax(0,1fr) auto}li.inv .more{displa
 .wb2{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px}.ware .wb2>button{width:auto;min-width:0;padding-left:10px;padding-right:10px;white-space:normal;line-height:1.15}.cmp td,.cmp th{text-align:left}.cmp td:not(:first-child),.cmp th:not(:first-child){text-align:center}
 #pad{position:fixed;right:12px;bottom:118px;display:none;grid-template-columns:repeat(3,52px);gap:5px;z-index:5;opacity:.82}
 #pad button{height:52px;min-height:0;padding:0;font-size:22px;border-radius:12px}#pad .mid{font-size:13px}
+/* first steps for new players */#coach{position:fixed;right:10px;top:268px;width:min(284px,calc(100vw - 20px));padding:11px 13px 10px;z-index:4;border-left:3px solid var(--gold);animation:coachin .35s ease-out}#coach[hidden]{display:none}#coach b{display:block;font:800 16px/1.15 Cinzel,serif;color:var(--gold2);margin-bottom:4px}#coach p{margin:0;font-size:14.5px;line-height:1.36}#coach div{display:flex;gap:8px;margin-top:9px;align-items:center}#coach button{min-height:32px;font-size:13.5px;padding:0 12px}#coach .off{background:none;border:0;box-shadow:none;color:var(--dim);padding:0 4px;text-decoration:underline}
+@keyframes coachin{from{opacity:0;transform:translateY(8px)}}@keyframes hintp{50%{box-shadow:0 0 0 3px #ffd27a,0 0 24px #ffb030}}.hint{animation:hintp 1.3s ease-in-out infinite;border-color:var(--gold2)!important}body.firstrun .orders{display:none}
+@media(max-width:760px){#coach{top:auto;left:10px;right:10px;width:auto;bottom:136px;padding:9px 12px 8px}body.padon #coach{right:172px;bottom:136px}}@media(prefers-reduced-motion:reduce){#coach{animation:none}.hint{animation:none;box-shadow:0 0 0 3px #ffd27a}}
 body.padon #pad{display:grid}.bzmode #pad{display:none!important}
 @media (max-width:700px){#pad{bottom:128px;grid-template-columns:repeat(3,46px)}#pad button{height:46px}}
 .tree{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.tree .node{font-size:12px}.tcol{display:grid;gap:6px;align-content:start}.tcol h3{margin:0 0 2px;text-align:center}
@@ -215,6 +218,7 @@ body.padon #pad{display:grid}.bzmode #pad{display:none!important}
 </div>
 <div id="mini" class="panel"><canvas id="mm" width="324" height="324"></canvas></div>
 <div id="log" class="panel"></div>
+<div id="coach" class="panel" role="status" hidden></div>
 <div id="pad" aria-label="Movement pad">
  <button data-k="q" aria-label="Up left">&#8598;</button><button data-k="ArrowUp" aria-label="Up">&#8593;</button><button data-k="e" aria-label="Up right">&#8599;</button>
  <button data-k="ArrowLeft" aria-label="Left">&#8592;</button><button data-k=" " aria-label="Wait" class="mid">&#9679;</button><button data-k="ArrowRight" aria-label="Right">&#8594;</button>
@@ -1653,15 +1657,21 @@ const DUNP=['wall_half','pillar','pillar_decorated','banner_patternA_red','banne
 function loadKK(onp){
  if(!THREE.GLTFLoader||!THREE.SkeletonUtils)return Promise.resolve(false);
  const L=new THREE.GLTFLoader(),get=u=>new Promise((res,rej)=>L.load(u,res,undefined,rej));
+ /* the title opens once heroes and halls are in; monsters keep arriving behind it, and one that fails only falls back to its code-built figure */
  const jobs=DUNP.map(n=>['p',n,`assets/dun/${n}.gltf`]).concat([...new Set(Object.values(KKCH))].map(n=>['c',n,`assets/chars/${n}.glb`])).concat([['a','Hero','assets/anim/Hero.glb'],['m','Bat','assets/mon/Bat.glb'],['m','Slime','assets/mon/Slime.glb'],['m','Goblin','assets/mon/Goblin.glb'],['m','Troll','assets/mon/Troll.glb'],['m','Troll_GPT','assets/mon/Troll_GPT.glb'],['m','Zombie','assets/mon/Zombie.glb'],...Object.keys(MON2).map(k=>MON2[k].f).map(n=>['m',n,`assets/mon/${n}.glb`]),['m','Thief','assets/mon/Thief.glb'],['m','Goldimp','assets/mon/Goldimp.glb'],['m','Beetle','assets/mon/Beetle.glb'],['m','Eye','assets/mon/Eye.glb'],['m','Mummy','assets/mon/Mummy.glb'],['m','Vampire','assets/mon/Vampire.glb'],['m','Golem','assets/mon/Golem.glb'],['m','Lich','assets/mon/Lich.glb'],['m','Rat','assets/mon/Rat.glb'],['m','Kobold','assets/mon/Kobold.glb'],['m','Spider','assets/mon/Spider.glb'],['m','Orc','assets/mon/Orc.glb'],['m','Wraith','assets/mon/Wraith.glb'],['m','Dragon','assets/mon/Dragon.glb'],['m','skel_warrior','assets/mon/skel_warrior.gltf'],['m','skel_mage','assets/mon/skel_mage.gltf']],Object.entries(KKP).map(([n,d])=>['p',n,`assets/${d}/${n}.gltf`]));
- let done=0;
- return Promise.all(jobs.map(([k,n,u])=>get(u).then(g=>{
+ let done=0;const first=jobs.filter(j=>j[0]!=='m'),later=jobs.filter(j=>j[0]==='m');
+ const take=([k,n,u])=>get(u).then(g=>{
   if(k==='c'){g.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false}});KK.ch[n]=g.scene}
   else if(k==='a')KK.clips.push(...g.animations);
   else if(k==='m'){KK.m[n]=g.scene;KK.mclips[n]=g.animations}
   else{g.scene.traverse(o=>{if(o.isMesh)o.castShadow=true});KK.p[n]=g.scene}
-  onp(++done/jobs.length)}))).then(()=>KK.ok=true,()=>false);
+  if(k!=='m')onp(++done/first.length)});
+ const mons=Promise.all(later.map(j=>take(j).then(()=>monIn(j[1]),()=>0)));KK.later=mons;
+ return Promise.all(first.map(take)).then(()=>KK.ok=true,()=>false);
 }
+/* a monster model that arrives after its figure was put on the floor takes that figure's place */
+function monIn(n){if(!KK.ok||!S)return;let hit=0;for(const [id,m] of meshes){const e=m.userData.ent;if(!e||m.userData.dying!==undefined)continue;const k=e.t||(e.k&&ITEMS[e.k]&&ITEMS[e.k].corpse),d=k&&MONM[k==='troll'?(TROLL==='gpt'?'trollgpt':'trollc'):k];
+  if(d&&d.f===n){dropFig(m);meshes.delete(id);hit=1}}if(hit)sync(true)}
 const kkProp=(n,s=.5)=>{const p=KK.p[n];if(!p)return null;const c=p.clone();c.scale.setScalar(s);return c};
 const KKG={};
 function kkGeo(n){return KKG[n]||(KKG[n]=kkGeo0(n))}
@@ -2451,9 +2461,11 @@ function deadGeo(k){if(k in DEADG)return DEADG[k];const d=MONM[k==='troll'?(TROL
  const root=THREE.SkeletonUtils.clone(src);root.traverse(o=>{if(o.isMesh){n++;if(o.isSkinnedMesh)sk=o}});const cl=KK.mclips[d.f].find(c=>c.name==='Death');
  if(!sk||n>1||!cl||!sk.geometry.attributes.color)return DEADG[k]=null;
  root.updateMatrixWorld(true);const tall=new THREE.Box3().setFromObject(root),mx=new THREE.AnimationMixer(root),ac=mx.clipAction(cl);ac.setLoop(THREE.LoopOnce,1);ac.clampWhenFinished=true;ac.play();mx.setTime(cl.duration);root.updateMatrixWorld(true);sk.skeleton.update();
- const g=new THREE.BufferGeometry(),N=sk.geometry.attributes.position.count,P0=new Float32Array(N*3),v=new THREE.Vector3();
+ /* shared corners apart again so the facets stay flat, and weights as plain numbers, which boneTransform expects */
+ const G=sk.geometry=sk.geometry.index?sk.geometry.toNonIndexed():sk.geometry.clone(),sw=G.attributes.skinWeight;if(sw.normalized)G.setAttribute('skinWeight',new THREE.BufferAttribute(Float32Array.from(sw.array,w=>w/255),4));
+ const g=new THREE.BufferGeometry(),N=G.attributes.position.count,P0=new Float32Array(N*3),v=new THREE.Vector3();
  for(let i=0;i<N;i++){sk.boneTransform(i,v);v.applyMatrix4(sk.matrixWorld).toArray(P0,i*3)}
- g.setAttribute('position',new THREE.BufferAttribute(P0,3));g.setAttribute('color',sk.geometry.attributes.color);if(sk.geometry.index)g.setIndex(sk.geometry.index);g.computeVertexNormals();g.computeBoundingBox();
+ g.setAttribute('position',new THREE.BufferAttribute(P0,3));g.setAttribute('color',G.attributes.color);g.computeVertexNormals();g.computeBoundingBox();
  const b=g.boundingBox,w=Math.max(b.max.x-b.min.x,b.max.z-b.min.z),s=Math.min(.8*d.h/(tall.max.y-tall.min.y),1.15/w);g.translate(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);g.scale(s,s,s);g.userData={tint:d.tint};return DEADG[k]=g}
 function corpseFig(e){const ct=ITEMS[e.k].corpse,g=new THREE.Group();let body=null,dg=null;try{if(MONS[ct]&&!(dg=deadGeo(ct)))body=monsterFig({t:ct,id:-1})}catch(err){body=null}
  const pool=new THREE.Mesh(geo('blood',()=>new THREE.CircleGeometry(.38,16)),new THREE.MeshBasicMaterial({color:0x3a0806,transparent:true,opacity:.7,depthWrite:false}));pool.rotation.x=-Math.PI/2;pool.position.y=.02;pool.scale.set(1.2,.85,1);g.add(pool);
@@ -2726,7 +2738,7 @@ function refresh(){
   S.hench.slice(0,6).map(h=>`<div class="hm">${hdot(h)}<span>${esc(h.name)}, ${htitle(h)} · level ${h.lvl}${h.poison?' · poisoned':''}</span><small>${gearHTML(h,1)}</small><div class="bar"><i style="width:${h.hp/h.maxhp*100}%;background:#6ad46a"></i></div></div>`).join('')+(S.hench.length>6?`<div class="hm"><span class="dot" style="background:#8a7a6a"></span><span>+${S.hench.length-6} more · ${S.hench.slice(6).filter(h=>h.hp<h.maxhp*.5).length} badly hurt</span></div>`:''):'';
  $('bDown').disabled=!isStairs(P.x,P.y)||!!S.over;
  $('bSkill').innerHTML=`${esc(C.skill)}${P.cd?` (${P.cd})`:''} <kbd>F</kbd>`;
- drawMini();
+ drawMini();coachTick();
 }
 /* ===== maps: an explorer's ink plan for floors, a painted sheet for the wilds ===== */
 const INK='#3b2616',TAU=Math.PI*2;
@@ -2874,7 +2886,7 @@ function salvage(idx){idx=idx.filter(i=>P.inv[i]&&(ITEMS[P.inv[i]].k==='weapon'|
 const INVF=[['all','All',null],['weapon','Weapons',['weapon']],['armor','Armor',['armor']],['jewel','Jewelry',['ring','amulet','earring','eyes']],['potion','Potions',['potion']],['scroll','Scrolls',['scroll']],['wand','Wands',['wand']],['food','Food',['food']],['gem','Gems',['gem']],['other','Other',null]];
 const INVKNOWN=INVF.flatMap(f=>f[2]||[]);
 const invMatch=(k,f)=>{if(f==='all')return true;const t=ITEMS[k].k;if(f==='other')return !INVKNOWN.includes(t);const g=INVF.find(x=>x[0]===f);return !!(g&&g[2]&&g[2].includes(t))};
-function openInv(){if(viewCtx==='inv'&&$('card').querySelector('.phead'))holdScroll();viewCtx='inv';
+function openInv(){coachDid('pack');if(viewCtx==='inv'&&$('card').querySelector('.phead'))holdScroll();viewCtx='inv';
  const eq0=(slot,label)=>P[slot]?`<li>${icon(P[slot])}<div><b>${esc(dispName(P[slot]))}</b><small>${label} · ${itemInfo(P[slot])}${slot==='weapon'||slot==='armor'?` <span style="color:${durOf(slot)>50?'#9ae89a':durOf(slot)>20?'#ffd07a':'#ff8a7a'}">Condition ${durOf(slot)}% (${durWord(durOf(slot))}).</span>`:''}${esc(sockLine(P[slot]))}</small></div><span></span></li>`:`<li><span></span><div class="empty">No ${label.toLowerCase()} equipped</div><span></span></li>`;
  const verb=k=>{const t=ITEMS[k].k;return t==='weapon'||t==='armor'?'Equip':t==='potion'?'Drink':t==='food'?'Eat':['ring','amulet','earring','eyes'].includes(t)?'Put on':t==='wand'?'Zap':t==='bag'||t==='key'||t==='tool'?'Use':'Read'};
  const pw=P.intr?[P.intr.pois&&'poison resistance',P.intr.tele&&'telepathy',P.intr.regen&&'regeneration',P.intr.fire&&'fire resistance'].filter(Boolean):[];
@@ -2994,7 +3006,7 @@ function openMine(n){openModal(`<h2>The Gnawed Mines</h2><p class="sub">A rough 
 function openPlaque(){openModal(`<h2>A worn stone plaque</h2><p class="sub">"Fill the three pits to cross. Push boulders straight; they will not turn corners on their own. If you trap a stone, the hall will set itself right."</p><div class="row"><button data-a="preset">Reset the boulders</button><button class="pri" data-a="close">Close <kbd>Esc</kbd></button></div>`)}
 function skillAvail(id){const n=SKILLS[id];return !(P.skills||[]).includes(id)&&(n.t===1||(P.skills||[]).includes(n.p+(n.t-1)))}
 const fmtSt=o=>Object.entries(o).map(([s2,v])=>STATN[s2].startsWith('%')?`${v>0?'+':''}${v}${STATN[s2]}`:`${v>0?'+':''}${v} ${STATN[s2]}`).join(', ');
-function openSkills(){P.skills=P.skills||[];const sp=P.sp||0;
+function openSkills(){coachDid('level');P.skills=P.skills||[];const sp=P.sp||0;
  openModal(`<h2>Skill tree</h2><p class="sub">${sp?`You have <b>${sp}</b> skill point${sp>1?'s':''} to spend.`:'You earn a skill point each time you level up.'} Each path unlocks from the top down. Every skill gives a bonus and a smaller drawback.</p>
  <div class="tree">${Object.entries(PATHS).map(([pk,[pn,pc]])=>`<div class="tcol"><h3 style="color:${pc}">${pn}</h3>${[1,2,3,4,5].map(t=>{const id=pk+t,n=SKILLS[id],own=P.skills.includes(id),av=skillAvail(id);
   return `<button class="node ${own?'own':av?'av':'lock'}" style="--pc:${pc}" data-a="skill" data-k="${id}" ${own||!av||!sp?'disabled':''}><b>${n.n}</b><span class="up">${[fmtSt(n.up),n.d].filter(Boolean).join('. ')}</span><span class="dn">${fmtSt(n.dn)}</span></button>`}).join('')}</div>`).join('')}</div>
@@ -3351,13 +3363,13 @@ const wDays=path=>Math.max(1,Math.round(path.reduce((a,[x,y])=>a+BIO[S.world.bio
 function worldGuide(here){const Wd=S.world,sn=new Set(Wd.seen);
  const L=Wd.sites.filter(s=>s!==here&&sn.has(s.y*WW+s.x)).map(s=>({s,p:wPath(s.x,s.y)})).filter(o=>o.p&&o.p.length).sort((a,b)=>(b.s.type==='hollow')-(a.s.type==='hollow')||a.p.length-b.p.length).slice(0,7);
  const fresh=here&&here.type==='home'&&!(S.hollowD>1)&&!Wd.sites.some(s=>s.cleared);
- return `${fresh?'<p class="note" style="margin:0 0 8px;color:var(--ink)"><b class="gold">Where to begin:</b> the Hollowdeep is your quest. A town along the way sells food, gear and hired help.</p>':''}${L.length?`<h3>Travel to</h3><div class="btns wgo">${L.map(({s,p},i)=>{const D=SITES[s.type],d=wDays(p);return `<button data-a="wgoto" data-x="${s.x}" data-y="${s.y}" class="${fresh&&s.type==='hollow'?'pri':''}"><span>${esc(s.type==='home'?'Home':s.name)}<small>${s.type==='hollow'?'Your quest':s.type==='home'?'Rest and repair':s.type==='town'?'Friendly town':`${D.n} · ${s.cleared?'cleared':'danger '+'★'.repeat(s.lvl)}`}</small></span><small>${d} day${d>1?'s':''}</small></button>`}).join('')}</div>`:''}<p class="note">Or click the map to plan a route. Drag to move it and scroll to zoom. Blank paper fills in as you travel.</p>`}
+ return `${fresh?`<p class="note" style="margin:0 0 8px;color:var(--ink)"><b class="gold">Where to begin:</b> ${coachNew()?'choose the Hollowdeep below, then travel there and enter. That is your quest. Towns, which sell food, gear and hired help, can wait until you have some gold.':'the Hollowdeep is your quest. A town along the way sells food, gear and hired help.'}</p>`:''}${L.length?`<h3>Travel to</h3><div class="btns wgo">${L.map(({s,p},i)=>{const D=SITES[s.type],d=wDays(p);return `<button data-a="wgoto" data-x="${s.x}" data-y="${s.y}" class="${fresh&&s.type==='hollow'?'pri':''}"><span>${esc(s.type==='home'?'Home':s.name)}<small>${s.type==='hollow'?'Your quest':s.type==='home'?'Rest and repair':s.type==='town'?'Friendly town':`${D.n} · ${s.cleared?'cleared':'danger '+'★'.repeat(s.lvl)}`}</small></span><small>${d} day${d>1?'s':''}</small></button>`}).join('')}</div>`:''}<p class="note">Or click the map to plan a route. Drag to move it and scroll to zoom. Blank paper fills in as you travel.</p>`}
 function wTravel(){const tile=WSEL;if(!tile||tile.tx==null)return;const path=wPath(tile.tx,tile.ty);if(!path||!path.length)return;WSEL=null;S.inTown=false;
  const cv=$('wcv');let i=0;const step=()=>{if(!modalOn()||!$('wcv'))return;const [x,y]=path[i++],B=BIO[S.world.bio[y*WW+x]];S.world.x=x;S.world.y=y;revealW(4);P.food=Math.max(0,P.food-Math.round(14*B.cost));S.world.dayF=(S.world.dayF||0)+B.cost;while(S.world.dayF>=4){S.world.dayF-=4;S.world.day++}
   if(P.food<=0){P.hp=Math.max(1,P.hp-2)}
   drawWorld($('wcv'),null,path.slice(i));
   const st=siteAt(x,y);const danger=B.danger*(1+S.world.sites.filter(z=>(z.type==='camp'||z.type==='htown')&&!z.cleared&&Math.hypot(z.x-x,z.y-y)<6).length*.8)*(st?0:1);
-  if(i>2&&Math.random()<danger){save();ambush(B,x,y);return}
+  if(i>2&&!coachNew()&&Math.random()<danger){save();ambush(B,x,y);return}
   if(i<path.length)setTimeout(step,70);else{save();openWorld()}};step()}
 function ambush(B,x,y){const bio=Object.keys(BIO).find(k=>BIO[k]===B);const d=Math.hypot(x-S.world.sites[0].x,y-S.world.sites[0].y);const lvl=Math.max(1,Math.min(7,1+Math.floor(d/7)+Math.floor(S.world.day/40)));
  const pools={swamp:['toad','wisp','vine','ooze','husk','slime','zombie','spider','rat'],dforest:['bear','boar','vine','stalker','spider','hound','goblin','troll'],mforest:['boar','jackal','bear','goblin','spider','hound','kobold'],sforest:['jackal','boar','goblin','kobold','rat','hound'],rmount:['harpy','bear','wyvern','gargoyle','troll','orc','drake'],rhill:['jackal','harpy','boar','orc','goblin','kobold','troll'],ghill:['jackal','fuse','goblin','kobold','orc'],alpine:['harpy','wyvern','bear','sbat','gargoyle','hound'],snow:['bear','jackal','drake','hound','wraith'],tundra:['bear','jackal','hound','zombie','drake'],ice:['drake','wraith'],moor:['wisp','archer','stalker','knight','zombie','wraith','skeleton','hound'],sdesert:['jackal','basilisk','beetle','imp','mummy'],rdesert:['jackal','basilisk','fuse','beetle','orc','imp'],grass:['jackal','boar','goblin','hound','thief','orc'],farm:['jackal','boar','rat','thief','goblin'],shal:['toad','wisp','slime','zombie','rat']};
@@ -3447,8 +3459,9 @@ function openChest(n){
  S.items.push({id:nid(),x:n.x,y:n.y,gold:g});if(Math.random()<.8)S.items.push({id:nid(),x:n.x,y:n.y,k:randomItemKey(S.depth+1)});
  msg('You pry the chest open. Treasure spills out!','gold');SFX.coin();endTurn();
 }
-function interact(n){walk=null;if(n.kind==='quest'){openQuest(n);return}if(n.kind==='shop'&&!(S.site&&S.site.type==='htown'))openShop(n);else if(n.kind==='hire')openHire(n);else if(n.kind==='exit')openExit(n);else if(n.kind==='shop'&&S.site&&S.site.type==='htown'){curRobN=n;openRob(n);return}else if(n.kind==='shrine')openShrine(n);else if(n.kind==='forge')openForge(n);else if(n.kind==='fountain')openFountain(n);else if(n.kind==='sink')openSink(n);else if(n.kind==='throne')openThrone(n);else if(n.kind==='mine')openMine(n);else if(n.kind==='plaque')openPlaque();else if(n.kind==='chest')openChest(n);else if(n.kind==='door')openLock(n)}
+function interact(n){walk=null;coachDid(n.kind);if(n.kind==='quest'){openQuest(n);return}if(n.kind==='shop'&&!(S.site&&S.site.type==='htown'))openShop(n);else if(n.kind==='hire')openHire(n);else if(n.kind==='exit')openExit(n);else if(n.kind==='shop'&&S.site&&S.site.type==='htown'){curRobN=n;openRob(n);return}else if(n.kind==='shrine')openShrine(n);else if(n.kind==='forge')openForge(n);else if(n.kind==='fountain')openFountain(n);else if(n.kind==='sink')openSink(n);else if(n.kind==='throne')openThrone(n);else if(n.kind==='mine')openMine(n);else if(n.kind==='plaque')openPlaque();else if(n.kind==='chest')openChest(n);else if(n.kind==='door')openLock(n)}
 const CHANGES=[
+['2.10','Dec 22','A gentler start',['New to the Hollowdeep? Short tips now explain the game one step at a time, each when you first need it: walking, fighting, your skill, healing, gear, companions and the stairs. Press Got it to dismiss one, or turn them off. Had your first game already? Settings can start the tips from the beginning','A new player sees fewer buttons at first: companion orders appear once your companion has proven itself. Their first journey on the map is free of ambushes too','The game opens faster: the monster files are half the size, and the title screen no longer waits for them. If one fails to load, only that monster looks plain']],
 ['2.9.2','Dec 22','Everyone picks up gold',['Any companion can now pick up gold, pets included, whatever order they are under. When no enemies are near, the closest one fetches gold within 6 squares of you (2 squares on Stay close). On Hold they only take what they stand on. Aggressive works as before: up to 20 squares, and other loot too']],
 ['2.9.1','Dec 22','A castle worth looking at',['Your castle is now a real place: all six homes, from the room at the inn to Castle Emberhold, are built in 3D and shown on their own hill above the lava','Every room you build stands on the grounds, and grows as you upgrade it. Empty plots are staked out and waiting','Each room has its own picture on its card, and the stash shows proper item icons']],
 ['2.9','Dec 22','Twenty new monsters, and as much danger as you like',['Twenty new monsters, each with a trick: charging boars and minotaurs, fuse goblins that blow up, tar oozes that split, shamans that heal their friends, harpies and wyverns that strike and wheel away, vines that hold you, a toad that reels you in, and more. The log tells you what each one does the first time you meet it. Every one has its own model','Settings: Monster strength (up to ×5), Monster numbers, and Monsters grow with your level. Stronger monsters pay more experience and gold, drop more and better magic gear, and earn more embers and score. You can change these in the middle of a run','Companions share healing potions. You keep a few (Settings), spare ones go to companions near you, they pass them to whoever is hurt, and they toss you one if you are badly hurt and have none','Bats, fire imps, gargoyles and frost drakes now show their real colors: wings, bellies and claws were painted over before. They are also much lighter to draw','Monsters now lie where they fell, in the pose they died in, instead of turning into a rough copy of themselves','New hides and trophies: more beasts can be skinned, crystal crawlers often carry gems']],
@@ -3526,12 +3539,13 @@ function openSettings(){const seg=(key,opts)=>`<div class="seg">${opts.map(([v,l
  <p class="note setw">You keep that many healing draughts. Any more go to companions near you, two each at most. Companions pass them to whoever is hurt, and toss you one if you are badly hurt and have none.</p>
  <span>Auto-pickup</span>${seg('pick',[['all','Everything'],['nocorpse','Skip corpses'],['magic','Only magic gear and valuables']])}
  <span>Skin corpses automatically</span>${seg('skin',[[1,'On'],[0,'Off, leave them whole']])}
+ <span>Tips for new players</span>${seg('tips',[[1,'On, from the start'],[0,'Off']])}
  <span>Touch pad</span>${seg('pad',[['1','Shown'],['0','Hidden']])}
  </div><p class="note">Easy: monsters have 25% less health and hit softer; you earn fewer Emberhold embers. Hard: tougher, more numerous monsters and 50% more embers. Anything auto-pickup skips can be grabbed with <kbd>G</kbd>.${S&&S.diff?` This run is on ${S.diff}.`:''}</p>
  <div class="row"><button class="pri" data-a="setback">Done</button></div>`,1)
  $('card').querySelectorAll('input[data-set]').forEach(r=>r.oninput=()=>{SET[r.dataset.set]=+r.value;saveSet();if(r.dataset.set==='music'){if(mus&&mus.out)mus.out.gain.setTargetAtTime(.55*SET.music,ac.currentTime,.1);musicTick();if(!SET.music)stopMusic();else startMusic()}else tone(660,.06,'triangle',.05)})}
 SET.pad=localStorage.getItem('hollowdeep-ember-pad')||(matchMedia('(pointer:coarse)').matches?'1':'0');
-function setV(k,v){if(k==='pad'){if((padPref==='1')!==(v==='1'))togglePad();SET.pad=v}else{SET[k]=['speed','cb','skin','mpow','mnum','mgrow','pots'].includes(k)?+v:v;saveSet();if(k==='mpow'||k==='mgrow')repower();if(k==='pots'&&S&&!S.over&&P)sharePots();if(k==='gfx'){renderer.setPixelRatio(gfxRatio());resize()}if(k==='cb')document.body.classList.toggle('cb',!!SET.cb)}openSettings()}
+function setV(k,v){if(k==='tips'){SET.tips=TIPS.on=+v;if(TIPS.on)TIPS.done={};CO=null;saveTips();if(S&&!S.over)refresh()}else if(k==='pad'){if((padPref==='1')!==(v==='1'))togglePad();SET.pad=v}else{SET[k]=['speed','cb','skin','mpow','mnum','mgrow','pots'].includes(k)?+v:v;saveSet();if(k==='mpow'||k==='mgrow')repower();if(k==='pots'&&S&&!S.over&&P)sharePots();if(k==='gfx'){renderer.setPixelRatio(gfxRatio());resize()}if(k==='cb')document.body.classList.toggle('cb',!!SET.cb)}openSettings()}
 function setBack(){if(!S||S.over&&!S.P)titleScreen(!!readSave());else if(S.over)endScreen();else if(!saving)titleScreen(!!readSave());else closeModal()}
 function runStats(){const R=S.rs||{dealt:0,taken:0,best:0,hurt:{},champs:0};const worst=Object.entries(R.hurt||{}).sort((a,b)=>b[1]-a[1])[0];
  return `<div class="statline" style="justify-content:center;flex-wrap:wrap"><span>Damage dealt <b>${R.dealt}</b></span><span>Damage taken <b>${R.taken}</b></span><span>Best hit <b>${R.best}</b>${R.bestOn?` on a ${esc(R.bestOn.toLowerCase())}`:''}</span>${worst?`<span>Hurt you most <b>${esc(worst[0])}</b> (${worst[1]})</span>`:''}<span>Quests <b>${S.questsDone||0}</b></span><span>Champions <b>${R.champs||0}</b></span><span>Guardians <b>${Object.keys(S.guardsDone||{}).length}</b></span><span>Difficulty <b>${S.diff||'normal'}</b></span></div>`}
@@ -3763,7 +3777,7 @@ function endScreen(){$('low').classList.remove('on');
 function classScreen(){
  const kit=c=>[c.weapon,c.armor,...c.inv].filter(Boolean).map(k=>lc(ITEMS[k].name)).join(', ');
  openModal(`<h2>Choose your hero</h2><p class="sub">Each hero starts with their own gear and a class skill.${readMeta().lp?` You have <b class="gold">${readMeta().lp}</b> embers for unlocking heroes.`:""}</p>
- <div class="classes">${Object.entries(CLASSES).map(([k,c])=>{const op=clsOpen(k),M=readMeta();return op?`<button data-a="cls" data-c="${k}"><span class="portrait" style="background:${c.css}">${c.title[0]}</span><b>${c.title}${c.lock?' <small style="color:#ffd75a">unlocked</small>':''}</b><small>${c.desc}</small><small class="skill">${c.skillDesc}</small><small>${c.hp} health · ${c.gold} gold · ${esc(kit(c))}</small></button>`:`<div class="clock"><span class="portrait" style="background:#3a2e28">?</span><b>${c.title} <small style="color:var(--dim)">locked</small></b><small>${c.desc}</small><small class="skill">${c.skillDesc}</small><small style="color:#ffd07a">${esc(c.unlock)}</small><button data-a="unlockcls" data-c="${k}" ${M.lp>=CUNL[k]?'':'disabled'}>Unlock · ${CUNL[k]} embers</button></div>`}).join('')}</div>`,1);
+ <div class="classes">${Object.entries(CLASSES).map(([k,c])=>{const op=clsOpen(k),M=readMeta();return op?`<button data-a="cls" data-c="${k}"><span class="portrait" style="background:${c.css}">${c.title[0]}</span><b>${c.title}${c.lock?' <small style="color:#ffd75a">unlocked</small>':coachNew()&&k==='warrior'?' <small style="color:#9ae89a;display:block">good first hero</small>':''}</b><small>${c.desc}</small><small class="skill">${c.skillDesc}</small><small>${c.hp} health · ${c.gold} gold · ${esc(kit(c))}</small></button>`:`<div class="clock"><span class="portrait" style="background:#3a2e28">?</span><b>${c.title} <small style="color:var(--dim)">locked</small></b><small>${c.desc}</small><small class="skill">${c.skillDesc}</small><small style="color:#ffd07a">${esc(c.unlock)}</small><button data-a="unlockcls" data-c="${k}" ${M.lp>=CUNL[k]?'':'disabled'}>Unlock · ${CUNL[k]} embers</button></div>`}).join('')}</div>`,1);
 }
 /* ---------- anonymous play counts (GoatCounter) ---------- */
 // Set GC_CODE to the GoatCounter site code (the part before .goatcounter.com). Counts only on the public site.
@@ -4013,6 +4027,45 @@ function setSlot(i){SLOT=i;KEY=slotKey(i);try{localStorage.setItem('hollowdeep-e
 let saving=true;
 function save(){if(!saving)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function readSave(k){try{const s=JSON.parse(localStorage.getItem(k||KEY)||'null');return s&&s.v===2&&!s.over&&s.map&&s.map.length===W*H?s:null}catch(e){return null}}
+/* ---------- first steps: one tip at a time, each shown when it is needed ----------
+   w: when to show it, ok: done without a click, b: button to light up, s: stays up after the thing is out of sight.
+   Only for people who have never played here before; Settings can start them over. A tip goes away when the player does the thing, or on "Got it". */
+const TIPK='hollowdeep-ember-tips',TIPS=(()=>{try{const t=JSON.parse(localStorage.getItem(TIPK));if(t&&t.done)return t}catch(e){}
+ let old=0;try{old=[slotKey(0),slotKey(1),slotKey(2),MKEY,SKEY,'hollowdeep-ember-bones'].some(k=>localStorage.getItem(k))}catch(e){}return {on:old?0:1,done:{}}})();
+const saveTips=()=>{try{localStorage.setItem(TIPK,JSON.stringify(TIPS))}catch(e){}};saveTips();SET.tips=TIPS.on;
+const coachNew=()=>!!TIPS.on&&!TIPS.done.move,TOUCH=matchMedia('(pointer:coarse)').matches,byKey=(k,t,o)=>TOUCH?(o||t):`${t} (<kbd>${k}</kbd>)`;
+let CO=null,coGap=0,coT=0;
+const foeNear=()=>S.mons.filter(m=>vis[m.y*W+m.x]&&!m.hidden).sort((a,b)=>cheb(a,P)-cheb(b,P))[0],npcNear=(...ks)=>S.npcs.find(n=>ks.includes(n.kind)&&vis[n.y*W+n.x]),calm=()=>!foeNear();
+const newLoot=()=>P.inv.find(k=>!CLASSES[P.cls].inv.includes(k));
+const STEPS=[
+ {id:'hurt',w:()=>P.hp<P.maxhp*.45&&P.inv.some(k=>k==='heal'),b:'bInv',t:()=>'You are badly hurt',p:()=>`Open your ${byKey('I','Pack')} and use a healing draught. It takes one turn. You also heal slowly as turns pass, so rest after a fight.`,ok:b=>P.hp>=b.hp+6},
+ {id:'fight',w:()=>foeNear(),t:()=>`${foeNear().name||MONS[foeNear().t].name} ahead`,p:()=>`${TOUCH?'Tap it':'Click it, or walk into it,'} to attack. You strike, then it strikes. Nothing moves until you do, so take your time. The red bar at the top is your health.`,ok:b=>S.kills>b.kills},
+ {id:'skill',w:()=>TIPS.done.fight&&foeNear()&&!P.cd&&(P.cls==='cleric'?S.mons.some(m=>MONS[m.t].undead&&vis[m.y*W+m.x]&&!m.hidden):cheb(foeNear(),P)<=(P.cls==='warrior'||P.cls==='vampire'?1:5)&&!(P.maxmp&&P.mp<4)),b:'bSkill',t:()=>`Try your skill: ${CLASSES[P.cls].skill}`,p:()=>`${esc(CLASSES[P.cls].skillDesc.replace(/^[^:]+: (.)/,(m,c)=>c.toUpperCase()))} Use the ${byKey('F','purple button')}. It needs ${P.maxmp?'mana':'a few turns'} before you can use it again.`,ok:b=>P.cd>0||P.mp<b.mp},
+ {id:'move',w:()=>1,t:()=>'Walk around',p:()=>`${TOUCH?'Tap the floor to walk there'+(padPref==='1'?', or use the arrows':''):'Click the floor to walk there, or step with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows'}. The world only moves when you do.`,ok:b=>S.turn>=b.turn+3&&(P.x!==b.x||P.y!==b.y)},
+ {id:'food',w:()=>calm()&&hungerState()&&P.inv.some(k=>ITEMS[k].k==='food'),b:'bInv',t:()=>'You are getting hungry',p:()=>`Open your ${byKey('I','Pack')} and eat something. Hunger makes you weak, so keep some food with you.`,ok:b=>P.food>b.food},
+ {id:'level',w:()=>calm()&&P.sp>0,b:'bSk',t:()=>'You have a skill point',p:()=>`You earn one with every level. Press ${byKey('K','the gold button at the top left')} to choose what to get better at. Most skills give something and take a little away.`},
+ {id:'pack',w:()=>TIPS.done.move&&calm()&&newLoot(),b:'bInv',t:()=>'You found something',p:()=>`${esc(dispName(newLoot()))} is in your pack. Open the ${byKey('I','Pack')} to see it. Weapons and armor only help once you equip them.`},
+ {id:'explore',w:()=>TIPS.done.move&&calm(),b:'bExp',t:()=>'Let your feet do the work',p:()=>`${byKey('X','Explore')} walks the floor for you, picks things up, and stops when something appears. Use it as often as you like.`,ok:()=>walk&&walk.explore},
+ {id:'people',s:1,w:()=>TIPS.done.explore&&calm()&&npcNear('shop','hire','quest'),t:()=>'Someone to talk to',p:()=>`People under a gold marker sell things, offer work or fight for pay. ${TOUCH?'Tap':'Click'} them, or walk into them, to talk. It never costs a turn.`},
+ {id:'chest',s:1,w:()=>TIPS.done.explore&&calm()&&npcNear('chest'),t:()=>'A chest',p:()=>'Walk into it to open it. If it is locked, use a key or a lockpick, or try to force it.'},
+ {id:'party',w:()=>S.kills>1&&calm()&&S.hench[0],b:'party',t:()=>`${S.hench[0].name} fights beside you`,p:()=>`Companions follow and fight on their own, and grow stronger. Their orders are now at the top left. Follow is fine for now; Rally${TOUCH?'':' (<kbd>R</kbd>)'} calls them back to you.`},
+ {id:'mystery',w:()=>TIPS.done.pack&&calm()&&P.inv.some(k=>['potion','scroll'].includes(ITEMS[k].k)&&!known(k)),t:()=>'Unknown potions and scrolls',p:()=>'You learn what one does by using it. Most help, some sting. Try them when you are healthy and nothing is near.'},
+ {id:'stairs',w:()=>TIPS.done.explore&&calm()&&S.stairs&&S.seen[S.stairs.y*W+S.stairs.x],b:'bDown',t:()=>'You found the stairs',p:()=>`Explore the rest of this floor first: the levels and gear you gain here keep you alive below. When you are ready, ${TOUCH?'tap the stairs to walk there, then press Descend':'press <kbd>T</kbd> to walk to them, then Descend (<kbd>&gt;</kbd>)'}.`,ok:b=>S.depth>b.depth||S.siteFloor>b.sf},
+ {id:'way',s:1,w:()=>S.depth>1&&!S.site&&calm()&&npcNear('exit'),t:()=>'The way back up',p:()=>'This blue waystone takes you out to the world map. Towns there sell better gear and hire out fighters, and the Hollowdeep remembers how deep you were.'},
+ {id:'last',w:()=>S.depth>1&&TIPS.done.stairs&&TIPS.done.party&&calm(),b:'bHelp',t:()=>'You know the basics',p:()=>'The <b style="display:inline;font:inherit;font-weight:700">?</b> button explains everything else. It gets dangerous further down, and most heroes fall. That is part of it: gold and deeds go to your castle, which helps the next one.'}];
+function coachDid(k){const id={shop:'people',hire:'people',quest:'people',exit:'way'}[k]||k;if(TIPS.on&&S&&saving&&!TIPS.done[id]&&STEPS.some(q=>q.id===id)&&(id!=='pack'||newLoot()))coachEnd(id)}
+function coachEnd(id){TIPS.done[id]=1;saveTips();if(!CO||CO.id===id){CO=null;coGap=performance.now()+900}coachDraw()}
+function coachTick(){
+ if(!TIPS.on||!saving||!S||S.over||S.onWorld){if(CO)CO=null;coachDraw();return}
+ if(CO){const q=STEPS.find(z=>z.id===CO.id);if(q.ok&&q.ok(CO.b))return coachEnd(q.id);
+  if((q.s?!calm()||S.depth!==CO.b.depth:!q.w())||STEPS.indexOf(q)>2&&STEPS.slice(0,3).some(z=>!TIPS.done[z.id]&&z.w()))CO=null}
+ if(!CO){const late=coGap-performance.now();if(late>0){clearTimeout(coT);coT=setTimeout(coachTick,late+20)}
+  else{const q=STEPS.find(z=>!TIPS.done[z.id]&&z.w());if(q)CO={id:q.id,b:{hp:P.hp,mp:P.mp,kills:S.kills,turn:S.turn,x:P.x,y:P.y,food:P.food,depth:S.depth,sf:S.siteFloor||0}}}}
+ coachDraw()}
+function coachDraw(){const el=$('coach');document.body.classList.toggle('firstrun',!!TIPS.on&&!TIPS.done.party&&!!S&&S.hench.length<2&&!(CO&&CO.id==='party'));document.querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'));
+ if(!CO){el.hidden=true;el.dataset.id='';return}const q=STEPS.find(z=>z.id===CO.id);if(q.b&&$(q.b))$(q.b).classList.add('hint');
+ if(el.dataset.id===CO.id)return;el.dataset.id=CO.id;el.innerHTML=`<b>${esc(q.t())}</b><p>${q.p()}</p><div><button data-c="ok">Got it</button><button data-c="off" class="off">Turn tips off</button></div>`;el.hidden=true;void el.offsetWidth;el.hidden=false}
+$('coach').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.blur();if(b.dataset.c==='off'){TIPS.on=SET.tips=0;CO=null;saveTips();msg('Tips are off. You can turn them on again in Settings, and the ? button explains everything.','info');refresh();return}if(CO)coachEnd(CO.id);refresh()});
 function packMig(){if(!P.packV2){P.packV2=1;if((P.pack||16)<30)P.pack=Math.max(30,(P.pack||16)+14)}}
 function loadSave(){const s=readSave();if(!s)return false;S=s;P=S.P;packMig();regGen();enterLevel();return true}
 function newGame(cls,preview){
